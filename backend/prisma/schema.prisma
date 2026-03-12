@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Usuario {
+  id           String   @id @default(uuid())
+  nome         String
+  email        String   @unique
+  perfil       PerfilUsuario
+  status       StatusGeral @default(ATIVO)
+  criado_em    DateTime @default(now())
+  atualizado_em DateTime @updatedAt
+  solicitacoes Solicitacao[]
+}
+
+enum PerfilUsuario {
+  OPERADOR
+  ADMINISTRADOR
+}
+
+enum StatusGeral {
+  ATIVO
+  INATIVO
+}
+
+model Empresa {
+  id     String   @id @default(uuid())
+  nome   String
+  cnpj   String?
+  status StatusGeral @default(ATIVO)
+  solicitacoes_autorizacao SolicitacaoAutorizacao[]
+  pessoas_rotacao PessoaRotacao[]
+}
+
+model ModeloVeiculo {
+  id     String   @id @default(uuid())
+  modelo String
+  status StatusGeral @default(ATIVO)
+  solicitacoes_autorizacao SolicitacaoAutorizacao[]
+}
+
+model Local {
+  id     String   @id @default(uuid())
+  nome   String
+  status StatusGeral @default(ATIVO)
+  pessoas_rotacao PessoaRotacao[]
+}
+
+model ContatoAprovador {
+  id     String   @id @default(uuid())
+  nome   String
+  email  String   @unique
+  cargo  String?
+  status StatusGeral @default(ATIVO)
+  aprovadores_pendentes AprovadorPendente[]
+}
+
+model Solicitacao {
+  id                      String   @id @default(uuid())
+  tipo                    TipoSolicitacao
+  status                  StatusSolicitacao @default(PENDENTE)
+  solicitante_id          String
+  solicitante             Usuario @relation(fields: [solicitante_id], references: [id])
+  data_criacao            DateTime @default(now())
+  data_aprovacao_rejeicao DateTime?
+  autorizacao             SolicitacaoAutorizacao?
+  rotacao                 SolicitacaoRotacao?
+  historico_aprovacoes    HistoricoAprovacao[]
+  aprovadores_pendentes   AprovadorPendente[]
+}
+
+enum TipoSolicitacao {
+  AUTORIZACAO
+  ROTACAO
+}
+
+enum StatusSolicitacao {
+  PENDENTE
+  APROVADA
+  REJEITADA
+}
+
+model SolicitacaoAutorizacao {
+  id                  String   @id @default(uuid())
+  solicitacao_id      String   @unique
+  solicitacao         Solicitacao @relation(fields: [solicitacao_id], references: [id])
+  tipo_operacao       TipoOperacao
+  data_saida          DateTime?
+  data_entrada        DateTime?
+  empresa_id          String?
+  empresa             Empresa? @relation(fields: [empresa_id], references: [id])
+  outro_empresa_nome  String?
+  veiculo_id          String?
+  veiculo             ModeloVeiculo? @relation(fields: [veiculo_id], references: [id])
+  outro_veiculo_nome  String?
+  placa_veiculo       String?
+  comentarios         String?
+  pessoas             PessoaAutorizacao[]
+  materiais           MaterialAutorizacao[]
+  anexos              AnexoAutorizacao[]
+}
+
+enum TipoOperacao {
+  ENTRADA
+  SAIDA
+  AMBOS
+}
+
+model PessoaAutorizacao {
+  id             String   @id @default(uuid())
+  autorizacao_id String
+  autorizacao    SolicitacaoAutorizacao @relation(fields: [autorizacao_id], references: [id])
+  nome           String
+  documento      String
+}
+
+model MaterialAutorizacao {
+  id             String   @id @default(uuid())
+  autorizacao_id String
+  autorizacao    SolicitacaoAutorizacao @relation(fields: [autorizacao_id], references: [id])
+  descricao      String
+  quantidade     Int
+  unidade        String
+}
+
+model AnexoAutorizacao {
+  id             String   @id @default(uuid())
+  autorizacao_id String
+  autorizacao    SolicitacaoAutorizacao @relation(fields: [autorizacao_id], references: [id])
+  url_arquivo    String
+  nome_arquivo   String
+}
+
+model SolicitacaoRotacao {
+  id             String   @id @default(uuid())
+  solicitacao_id String   @unique
+  solicitacao    Solicitacao @relation(fields: [solicitacao_id], references: [id])
+  data_rotacao   DateTime
+  observacoes    String?
+  pessoas        PessoaRotacao[]
+}
+
+model PessoaRotacao {
+  id             String   @id @default(uuid())
+  rotacao_id     String
+  rotacao        SolicitacaoRotacao @relation(fields: [rotacao_id], references: [id])
+  tipo_movimento TipoMovimento
+  nome           String
+  empresa_id     String?
+  empresa        Empresa? @relation(fields: [empresa_id], references: [id])
+  empresa_nome   String?
+  funcao         String
+  local_id       String
+  local          Local @relation(fields: [local_id], references: [id])
+}
+
+enum TipoMovimento {
+  ENTRADA
+  SAIDA
+}
+
+model HistoricoAprovacao {
+  id             String   @id @default(uuid())
+  solicitacao_id String
+  solicitacao    Solicitacao @relation(fields: [solicitacao_id], references: [id])
+  aprovador_email String
+  acao           AcaoAprovacao
+  data_acao      DateTime @default(now())
+  comentario     String?
+  ip_origem      String?
+}
+
+enum AcaoAprovacao {
+  APROVOU
+  REJEITOU
+}
+
+model AprovadorPendente {
+  id               String   @id @default(uuid())
+  solicitacao_id   String
+  solicitacao      Solicitacao @relation(fields: [solicitacao_id], references: [id])
+  aprovador_id     String
+  aprovador        ContatoAprovador @relation(fields: [aprovador_id], references: [id])
+  token_aprovacao  String   @unique
+  token_expiracao  DateTime
+  status           StatusAprovacao @default(PENDENTE)
+}
+
+enum StatusAprovacao {
+  PENDENTE
+  CONCLUIDO
+}
